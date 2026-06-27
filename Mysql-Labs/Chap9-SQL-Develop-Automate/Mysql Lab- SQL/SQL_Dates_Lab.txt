@@ -1,0 +1,22 @@
+
+SQL PRACTICE LAB – DATE FUNCTIONS
+================================
+
+CREATE TABLE orders (
+  order_id INT,
+  order_date DATE
+);
+
+INSERT INTO orders VALUES
+(1,'2024-01-10'),
+(2,'2024-02-15'),
+(3,'2024-03-01');
+
+1) Orders in last 30 days
+SELECT * FROM orders
+WHERE order_date >= CURRENT_DATE - INTERVAL '30 days';
+
+2) Orders per month
+SELECT EXTRACT(MONTH FROM order_date) mon, COUNT(*)
+FROM orders
+GROUP BY EXTRACT(MONTH FROM order_date);

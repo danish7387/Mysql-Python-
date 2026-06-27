@@ -1,0 +1,236 @@
+--Backup Single Table
+
+mysqldump -uReplUser -p -h192.168.100.xx1 -P3306 --single-transaction test students > /data/test_bkp.sql
+
+--Restore
+
+mysql -uReplUser -p test < /data/test_bkp.sql
+
+mysql -uroot -p
+create user baker identified by 'Baker_123';
+grant all on *.* to baker;
+flush privileges ;
+
+
+mysql -ubaker -p
+create schema test;
+use test ;
+
+CREATE TABLE students (roll_no INT, Name VARCHAR(50), Address VARCHAR(100), Admission_Date TIMESTAMP DEFAULT CURRENT_TIMESTAMP);
+insert into students (roll_no,Name,Address) values (1,'AbuBaker', 'Samundari');
+insert into students (roll_no,Name,Address) values (2,'Naveed', 'Faisalabad');
+insert into students (roll_no,Name,Address) values (3,'Usman', 'Faisalabad');
+
+
+
+Configure Replication :	-- For Master–Slave Replication (Source–Replica)
+
+Step - 1
+############################################
+
+Create user for Replication on primary/master.
+
+CREATE USER 'ReplUser'@'%' IDENTIFIED BY 'ReplUser@123';
+GRANT REPLICATION SLAVE ON *.* TO 'ReplUser'@'%';
+--GRANT all ON *.* TO 'ReplUser'@'%';
+
+FLUSH PRIVILEGES;
+
+FLUSH TABLES WITH READ LOCK;
+
+group replication admin
+group replication stream
+replication slave admin
+replicatoin applier
+
+Step - 2
+############################################
+
+--Create a Replication user on secondary/replica.
+
+CREATE USER 'ReplUser'@'%' IDENTIFIED BY 'ReplUser@123';
+GRANT REPLICATION SLAVE ON *.* TO 'ReplUser'@'%';
+--GRANT all ON *.* TO 'ReplUser'@'%';
+
+show view
+replication client
+
+FLUSH PRIVILEGES;
+FLUSH TABLES WITH READ LOCK;
+
+Step - 3
+############################################
+
+-- Add below parameters in primay/master my.cnf
+
+vi /etc/my.cnf
+
+[mysqld]
+server-id=1
+#bind-address=192.168.100.xx1
+log-bin=/data/database/logs/bin_logs/mysql-bin
+
+
+--Before 8.3.x
+SHOW MASTER STATUS;
+-- 8.4.x
+SHOW BINARY LOG status ;
+show binary logs ;
+
+--Restart the database
+
+sudo systemctl stop mysqld.service
+sudo systemctl start mysqld.service
+
+or
+
+sudo systemctl restart mysqld.service
+
+Step - 4
+############################################
+
+-- Add below parameters in secondary/replica my.cnf
+
+[mysqld]
+port=3306
+server-id=2
+#bind-address=192.168.100.xx2
+
+--Restart the database
+
+sudo systemctl stop mysqld.service
+sudo systemctl start mysqld.service
+
+or
+
+sudo systemctl restart mysqld.service
+
+Step - 5
+############################################
+--Setup replication:
+-- Run below commands on Replica Side
+------Danish 
+New dba_danish :old:KL63_Li@gw New:Ax!7KzWq#LopV
+mysql -udba_danish -p -P3307 -h10.32.245.41 
+
+Ax!7KzWq#LopV
+
+gpadmin/software.dba/afiniti.dba    AFiT3!_db25$     /AF1n!_db26$
+
+mysql -usatdba -p -P3307 -h10.29.137.7
+satdba  vold:AF9nt!@db24$ old:AF1nt!@db25$ New:AF1n!7@db26$
+------Danish 
+--For 8.0.3
+
+
+stop slave;       
+-- reset slave;
+CHANGE MASTER TO MASTER_HOST='10.32.169.190', MASTER_USER='ReplUser', MASTER_PASSWORD='ReplUser@123', MASTER_PORT = 3307, MASTER_LOG_FILE='mysql-bin.000031',MASTER_LOG_POS=158;
+start slave;
+show slave status\G;
+mysql -usatdba -p -P3307 -h10.32.169.191 
+vold:   AF9nt!@db24$
+
+--For 8.4.4
+
+--Setup replication: on DR side
+stop replica;
+-- reset replica;
+show binary logs;
+CHANGE REPLICATION SOURCE TO SOURCE_HOST = '192.168.100.xx1', SOURCE_LOG_FILE = 'mysql-bin.0000031', SOURCE_LOG_POS = 238;
+START REPLICA USER='ReplUser' PASSWORD='ReplUser@123';
+
+--For permanent add user name and password :
+
+CHANGE REPLICATION source TO SOURCE_HOST = '10.32.169.190', SOURCE_LOG_FILE = 'mysql-bin.000032', SOURCE_LOG_POS = 238, source_USER='ReplUser', source_PASSWORD='ReplUser@123';
+
+
+----------Method ---File/Pos
+
+
+
+
+OR 
+CHANGE REPLICATION source TO 
+SOURCE_HOST = '10.32.169.190', 
+SOURCE_LOG_FILE = 'mysql-bin.000032', 
+SOURCE_LOG_POS = 238, 
+source_USER='ReplUser', 
+source_PASSWORD='ReplUser@123' , 
+GTID_MODE=1, 
+SOURCE_AUTO_POSITION=1;
+
+OR
+---------------------Danish   Gtid Based Source_Auto_Position  ,Method Page number in a book
+STOP REPLICA;
+
+CHANGE REPLICATION SOURCE TO
+  SOURCE_HOST='10.32.169.190',
+  SOURCE_USER='ReplUser',
+  SOURCE_PASSWORD='ReplUser@123',
+  SOURCE_AUTO_POSITION = 1;
+
+START REPLICA;
+
+
+
+
+--Add database/schema replica side
+
+Step - 6
+############################################
+
+--Create schema/database on seconday/replica side if doesn't exist.
+
+use afiniti;
+
+CREATE TABLE students (roll_no INT, Name VARCHAR(50), Address VARCHAR(100), Admission_Date TIMESTAMP DEFAULT CURRENT_TIMESTAMP);
+insert into students (roll_no,Name,Address) values (1,'AbuBaker', 'Samundari');
+insert into students (roll_no,Name,Address) values (2,'Naveed', 'Faisalabad');
+insert into students (roll_no,Name,Address) values (3,'Usman', 'Faisalabad');
+
+select * from students;
+
+Step - 6
+############################################
+
+--Add schema/database or table in replication
+
+--For whole schema/database
+
+show replica status ;
+stop replica;
+start replica ;
+change replication filter replicate_wild_do_table=('afiniti.%');
+START REPLICA USER='ReplUser' PASSWORD='ReplUser@123';
+
+--For table
+
+show replica status ;
+stop replica;
+start replica ;
+change replication filter replicate_wild_do_table=('%satmap.ai_config','%satmap.ai_skewparameters','%satmap.engine_agent_skill_mapping');
+START REPLICA USER='ReplUser' PASSWORD='ReplUser@123';
+
+
+############################################
+
+--Manually read mysql-bin files
+
+mysqlbinlog mysql-bin.000001 | more
+
+
+##################--Error--##########################
+
+
+Fatal error: The replica I/O thread stops because source and replica have equal MySQL server UUIDs; these UUIDs must be different for replication to work. Error_code: MY-013117
+
+##################--Solution--##########################
+
+SELECT @@server_uuid;
+
+d20f2489-0a80-11ee-902c-0050569d37f8
+
+d20f2489-0a80-11ee-902c-0050569d37f8
+
+mv auto.cnf auto.cnf_bkp

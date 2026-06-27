@@ -1,0 +1,28 @@
+
+SQL PRACTICE LAB – CASE WHEN
+===========================
+
+CREATE TABLE employees (
+  emp_id INT,
+  salary INT
+);
+
+INSERT INTO employees VALUES
+(1,90000),(2,120000),(3,150000);
+
+1) Salary category
+SELECT emp_id,
+CASE
+ WHEN salary < 100000 THEN 'LOW'
+ WHEN salary BETWEEN 100000 AND 140000 THEN 'MEDIUM'
+ ELSE 'HIGH'
+END AS salary_band
+FROM employees;
+
+2) Bonus calculation
+SELECT emp_id,
+CASE
+ WHEN salary > 120000 THEN salary * 0.10
+ ELSE salary * 0.05
+END AS bonus
+FROM employees;

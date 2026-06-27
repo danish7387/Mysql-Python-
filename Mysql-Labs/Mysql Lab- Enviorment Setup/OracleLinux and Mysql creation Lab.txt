@@ -1,0 +1,114 @@
+Oracle Linux + MySQL Two-VM Lab (Step-by-Step)
+
+PURPOSE
+Build two Oracle Linux virtual machines on a laptop, configure networking so both VMs can ping each other, and install MySQL. This lab is production-style and suitable for replication and PITR practice.
+
+PREREQUISITES
+- Laptop with at least 8 GB RAM
+- VirtualBox installed
+- Oracle Linux 8 ISO downloaded
+
+--------------------------------
+STEP 1: Install VirtualBox
+--------------------------------
+1. Download VirtualBox from:
+   https://www.virtualbox.org/wiki/Downloads
+2. Install and allow network drivers.
+3. Reboot if required.
+
+--------------------------------
+STEP 2: Download Oracle Linux ISO
+--------------------------------
+Download Oracle Linux 8 (Full ISO):
+https://yum.oracle.com/oracle-linux-isos.html
+
+--------------------------------
+STEP 3: Create VM-1 (mysql-primary)
+--------------------------------
+Name: mysql-primary
+Type: Linux
+Version: Oracle (64-bit)
+RAM: 2 GB
+CPU: 2
+Disk: 40 GB (VDI, Dynamic)
+
+Network:
+Adapter 1: NAT
+Adapter 2: Host-only Adapter
+
+--------------------------------
+STEP 4: Install Oracle Linux on VM-1
+--------------------------------
+- Installation type: Server / Minimal Install
+- Hostname: mysql-primary
+- Create user: mysql (wheel group)
+- Set root password
+- Reboot after installation
+
+--------------------------------
+STEP 5: Create VM-2 (mysql-replica)
+--------------------------------
+Repeat same steps as VM-1.
+Hostname: mysql-replica
+Network settings must be identical.
+
+--------------------------------
+STEP 6: Configure Static IPs
+--------------------------------
+Check interface:
+ip a
+
+Host-only interface usually: enp0s8
+
+VM-1:
+nmcli con mod "System enp0s8" ipv4.method manual
+nmcli con mod "System enp0s8" ipv4.addresses 192.168.56.10/24
+nmcli con up "System enp0s8"
+
+VM-2:
+nmcli con mod "System enp0s8" ipv4.method manual
+nmcli con mod "System enp0s8" ipv4.addresses 192.168.56.11/24
+nmcli con up "System enp0s8"
+
+--------------------------------
+STEP 7: Ping Test
+--------------------------------
+From mysql-primary:
+ping 192.168.5xxx
+
+From mysql-replica:
+ping 192.168.5xxx
+
+--------------------------------
+STEP 8: Install MySQL (Both VMs)
+--------------------------------
+dnf install -y mysql-server
+systemctl enable mysqld
+systemctl start mysqld
+
+--------------------------------
+STEP 9: Allow Remote MySQL
+--------------------------------
+Edit /etc/my.cnf:
+[mysqld]
+bind-address=0.0.0.0
+
+Restart MySQL:
+systemctl restart mysqld
+
+--------------------------------
+STEP 10: Open Firewall
+--------------------------------
+firewall-cmd --permanent --add-port=3306/tcp
+firewall-cmd --reload
+
+--------------------------------
+FINAL CHECK
+--------------------------------
+hostname
+ip a
+mysql -e "SELECT @@hostname, VERSION();"
+
+RESULT
+Two Oracle Linux VMs with MySQL installed and full network connectivity.
+

@@ -1,0 +1,19 @@
+
+SQL PRACTICE LAB – UNION & UNION ALL
+===================================
+
+CREATE TABLE online_orders (order_id INT);
+CREATE TABLE store_orders (order_id INT);
+
+INSERT INTO online_orders VALUES (1),(2),(3);
+INSERT INTO store_orders VALUES (3),(4),(5);
+
+1) Combine all orders (no duplicates)
+SELECT order_id FROM online_orders
+UNION
+SELECT order_id FROM store_orders;
+
+2) Combine all orders (with duplicates)
+SELECT order_id FROM online_orders
+UNION ALL
+SELECT order_id FROM store_orders;

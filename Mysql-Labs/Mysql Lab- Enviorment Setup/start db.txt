@@ -1,0 +1,2 @@
+cd /data/mysql8037
+bin/mysqld_safe --defaults-file=/data/database/aidb/my.cnf --user=testschema.dba &

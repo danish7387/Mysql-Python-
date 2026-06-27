@@ -1,0 +1,24 @@
+
+SQL PRACTICE LAB – NULL HANDLING
+===============================
+
+CREATE TABLE orders (
+  order_id INT,
+  customer_id INT,
+  amount INT
+);
+
+INSERT INTO orders VALUES
+(1,101,500),
+(2,NULL,300),
+(3,102,NULL);
+
+1) Orders with NULL customer
+SELECT * FROM orders WHERE customer_id IS NULL;
+
+2) Replace NULL amount with 0
+SELECT order_id, COALESCE(amount,0)
+FROM orders;
+
+3) Orders with missing amount
+SELECT * FROM orders WHERE amount IS NULL;

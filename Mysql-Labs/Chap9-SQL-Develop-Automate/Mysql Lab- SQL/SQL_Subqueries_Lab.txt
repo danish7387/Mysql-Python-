@@ -1,0 +1,31 @@
+
+SQL PRACTICE LAB – SUBQUERIES (MID → COMPLEX)
+===========================================
+
+CREATE TABLE employees (
+  emp_id INT,
+  dept_id INT,
+  salary INT
+);
+
+INSERT INTO employees VALUES
+(1,10,90000),
+(2,10,120000),
+(3,20,80000),
+(4,20,150000);
+
+1) Employees earning above company average
+SELECT *
+FROM employees
+WHERE salary > (SELECT AVG(salary) FROM employees);
+
+2) Employees earning above dept average
+SELECT e.*
+FROM employees e
+WHERE salary >
+(SELECT AVG(salary) FROM employees WHERE dept_id = e.dept_id);
+
+3) Employees with max salary
+SELECT *
+FROM employees
+WHERE salary = (SELECT MAX(salary) FROM employees);

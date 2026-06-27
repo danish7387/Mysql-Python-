@@ -1,0 +1,23 @@
+1)  Delete n Insert 
+
+#Checking 
+Select count(*) ,date(call_time)  from testschema.testtable group by 2 having date(call_time) >='2026-02-15 00:00:00.000' and date(call_time) < '2026-02-16 00:00:00.000';
+
+
+#delete  GP
+delete from testschema.testtable where call_time >='2026-01-30 00:00:00.000' and call_time < '2026-01-31 00:00:00.000';
+
+
+#insert
+
+insert into testschema.testtable select * from testschema.ext_r_testtable where call_time>='2026-01-30 00:00:00.000' and call_time<'2026-01-31 00:00:00.000';
+
+
+#Left Outer Join 
+insert into testschema.testtable
+select a.* from testschema.ext_r_testtable a
+left outer join
+testschema.vw_testtable b on a.guid=b.guid
+where a.call_time >= current_date - interval '15 days'
+and a.call_time < current_date - interval '0 days' and b.guid is null;
+

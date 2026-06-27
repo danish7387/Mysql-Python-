@@ -1,0 +1,49 @@
+
+SQL PRACTICE LAB – GROUP BY & HAVING (MID → COMPLEX)
+===================================================
+
+SECTION 1: TABLE DDL
+--------------------
+CREATE TABLE employees (
+  emp_id INT,
+  dept_id INT,
+  salary INT
+);
+
+SECTION 2: SAMPLE DATA
+----------------------
+INSERT INTO employees VALUES
+(1,10,90000),
+(2,10,120000),
+(3,20,80000),
+(4,20,150000),
+(5,30,70000);
+
+SECTION 3: PRACTICE QUERIES
+---------------------------
+1) Total salary per department
+SELECT dept_id, SUM(salary)
+FROM employees
+GROUP BY dept_id;
+
+2) Departments with avg salary > 100000
+SELECT dept_id
+FROM employees
+GROUP BY dept_id
+HAVING AVG(salary) > 100000;
+
+3) Count employees per department
+SELECT dept_id, COUNT(*)
+FROM employees
+GROUP BY dept_id;
+
+4) Max salary per department
+SELECT dept_id, MAX(salary)
+FROM employees
+GROUP BY dept_id;
+
+5) Departments with more than 1 employee
+SELECT dept_id
+FROM employees
+GROUP BY dept_id
+HAVING COUNT(*) > 1;

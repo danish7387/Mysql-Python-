@@ -1,0 +1,239 @@
+
+SQL PERFORMANCE & EXPLAIN PLAN PRACTICE LAB
+==========================================
+
+This lab is designed for DBA / Senior SQL interviews.
+Focus:
+- Execution plans
+- Index usage
+- Join strategy impact
+- Predicate pushdown
+- Common performance killers
+
+Works on PostgreSQL / Oracle / MySQL (EXPLAIN syntax may vary slightly).
+
+================================================
+SECTION 1: TABLE DDL
+================================================
+
+CREATE TABLE customers (
+  customer_id INT PRIMARY KEY,
+  name VARCHAR(50),
+  country VARCHAR(50)
+);
+
+CREATE TABLE orders (
+  order_id INT PRIMARY KEY,
+  customer_id INT,
+  order_date DATE,
+  amount DECIMAL(10,2)
+);
+
+CREATE TABLE order_items (
+  item_id INT PRIMARY KEY,
+  order_id INT,
+  product VARCHAR(50),
+  amount DECIMAL(10,2)
+);
+
+================================================
+SECTION 2: SAMPLE DATA
+================================================
+
+INSERT INTO customers VALUES
+(1,'Ali','PK'),
+(2,'Sara','PK'),
+(3,'John','US'),
+(4,'Maria','UK');
+
+INSERT INTO orders VALUES
+(101,1,'2024-01-10',800),
+(102,1,'2024-02-15',600),
+(103,2,'2024-03-01',400),
+(104,3,'2023-12-20',900);
+
+INSERT INTO order_items VALUES
+(1,101,'Laptop',500),
+(2,101,'Mouse',300),
+(3,102,'Keyboard',600),
+(4,104,'Monitor',900);
+
+================================================
+SECTION 3: INDEXES
+================================================
+
+-- Create indexes to test plan changes
+CREATE INDEX idx_orders_customer ON orders(customer_id);
+CREATE INDEX idx_orders_date ON orders(order_date);
+CREATE INDEX idx_order_items_order ON order_items(order_id);
+
+================================================
+SECTION 4: BASIC EXPLAIN
+================================================
+
+1) Check execution plan for simple SELECT
+EXPLAIN
+SELECT * FROM orders WHERE customer_id = 1;
+
+-- Expect: Index Scan (if index exists)
+
+================================================
+SECTION 5: INDEX vs NO INDEX (FUNCTION TRAP)
+================================================
+
+2) Function on indexed column (BAD)
+EXPLAIN
+SELECT * FROM orders
+WHERE EXTRACT(YEAR FROM order_date) = 2024;
+
+3) Optimized version (GOOD)
+EXPLAIN
+SELECT * FROM orders
+WHERE order_date >= DATE '2024-01-01'
+  AND order_date <  DATE '2025-01-01';
+
+================================================
+SECTION 6: JOIN ORDER & FILTER PUSHDOWN
+================================================
+
+4) Filter in WHERE (can reduce rows late)
+EXPLAIN
+SELECT c.name, o.order_id
+FROM customers c
+JOIN orders o
+  ON c.customer_id = o.customer_id
+WHERE c.country = 'PK';
+
+5) Filter pushed earlier (preferred)
+EXPLAIN
+SELECT c.name, o.order_id
+FROM customers c
+JOIN orders o
+  ON c.customer_id = o.customer_id
+ AND c.country = 'PK';
+
+================================================
+SECTION 7: LEFT JOIN TRAP
+================================================
+
+6) LEFT JOIN converted to INNER JOIN (BAD)
+EXPLAIN
+SELECT c.customer_id, o.order_id
+FROM customers c
+LEFT JOIN orders o
+  ON c.customer_id = o.customer_id
+WHERE o.order_date >= DATE '2024-01-01';
+
+7) Correct LEFT JOIN filtering
+EXPLAIN
+SELECT c.customer_id, o.order_id
+FROM customers c
+LEFT JOIN orders o
+  ON c.customer_id = o.customer_id
+ AND o.order_date >= DATE '2024-01-01';
+
+================================================
+SECTION 8: EXISTS vs JOIN PERFORMANCE
+================================================
+
+8) JOIN version
+EXPLAIN
+SELECT DISTINCT c.customer_id
+FROM customers c
+JOIN orders o
+  ON c.customer_id = o.customer_id;
+
+9) EXISTS version (often faster)
+EXPLAIN
+SELECT c.customer_id
+FROM customers c
+WHERE EXISTS (
+  SELECT 1
+  FROM orders o
+  WHERE o.customer_id = c.customer_id
+);
+
+================================================
+SECTION 9: AGGREGATION COST
+================================================
+
+10) Aggregation on joined tables
+EXPLAIN
+SELECT o.customer_id, SUM(oi.amount)
+FROM orders o
+JOIN order_items oi
+  ON o.order_id = oi.order_id
+GROUP BY o.customer_id;
+
+================================================
+SECTION 10: FULL TABLE SCAN CHECK
+================================================
+
+11) Query likely to trigger full scan
+EXPLAIN
+SELECT * FROM customers
+WHERE name LIKE '%a%';
+
+-- Why index not used? Leading wildcard.
+
+================================================
+SECTION 11: DBA INTERVIEW TASKS
+================================================
+
+12) Drop index and compare plan
+DROP INDEX idx_orders_customer;
+
+EXPLAIN
+SELECT * FROM orders WHERE customer_id = 1;
+
+13) Recreate index and compare again
+CREATE INDEX idx_orders_customer ON orders(customer_id);
+
+================================================
+SECTION 12: WHAT TO ANALYZE IN EXPLAIN
+================================================
+
+- Scan type: Seq Scan / Index Scan / Bitmap Scan
+- Join type: Nested Loop / Hash Join / Merge Join
+- Estimated vs actual rows (ANALYZE)
+- Cost difference before vs after index
+- Rows filtered
+
+================================================
+END OF PERFORMANCE LAB
+================================================
+
+🧪 How to use this lab properly (important)
+
+Run DDL + DML
+
+Create indexes
+
+Run each query with:
+
+EXPLAIN
+-- or
+EXPLAIN ANALYZE
+
+
+Observe:
+
+Scan type
+
+Join method
+
+Estimated vs actual rows
+
+Cost changes
+
+Drop/recreate indexes and compare plans
+
+🎯 Interview questions this lab prepares you for
+
+✔ “Why is this index not used?”
+✔ “Explain this execution plan”
+✔ “JOIN vs EXISTS — which is faster and why?”
+✔ “Why did LEFT JOIN behave like INNER JOIN?”
+✔ “How would you optimize this query?”
+
+If you can explain this lab confidently, you are DBA-interview ready.

@@ -1,0 +1,199 @@
+--Backup Single Table
+
+mysqldump -uReplUser -p -h192.168.100.xx1 -P3306 --single-transaction test students > /data/test_bkp.sql
+
+--Restore
+
+mysql -uReplUser -p test < /data/test_bkp.sql
+
+mysql -uroot -p
+create user baker identified by 'Baker_123';
+grant all on *.* to baker;
+flush privileges ;
+
+
+mysql -ubaker -p
+create schema test;
+use test ;
+
+CREATE TABLE students (roll_no INT, Name VARCHAR(50), Address VARCHAR(100), Admission_Date TIMESTAMP DEFAULT CURRENT_TIMESTAMP);
+insert into students (roll_no,Name,Address) values (1,'AbuBaker', 'Samundari');
+insert into students (roll_no,Name,Address) values (2,'Naveed', 'Faisalabad');
+insert into students (roll_no,Name,Address) values (3,'Usman', 'Faisalabad');
+
+Server A - 10.32.169.190
+Server B - 10.32.169.191
+
+
+Configure Replication :	-- For Master–Master Replication (Active–Active
+
+Step - 1
+############################################
+
+Create user for Replication on primary/master.
+
+CREATE USER 'ReplUser'@'%' IDENTIFIED BY 'ReplUser@123';
+GRANT REPLICATION SLAVE ON *.* TO 'ReplUser'@'%';
+--GRANT all ON *.* TO 'ReplUser'@'%';
+
+FLUSH PRIVILEGES;
+
+FLUSH TABLES WITH READ LOCK;
+
+Step - 2
+############################################
+
+--Create a Replication user on secondary/replica.
+
+CREATE USER 'ReplUser'@'%' IDENTIFIED BY 'ReplUser@123';
+GRANT REPLICATION SLAVE ON *.* TO 'ReplUser'@'%';
+--GRANT all ON *.* TO 'ReplUser'@'%';
+
+show view
+replication client
+
+FLUSH PRIVILEGES;
+FLUSH TABLES WITH READ LOCK;
+
+Step - 3
+############################################
+
+-- Add below parameters in Server A my.cnf
+
+vi /etc/my.cnf
+
+[mysqld]
+server-id=1
+log-bin=log-bin=/logs/database/proddb/bin_logs/mysql-bin
+binlog-format=ROW
+gtid-mode=ON
+enforce-gtid-consistency=ON
+log-replica-updates=ON
+
+auto-increment-increment=2
+auto-increment-offset=1
+
+--Restart the database
+
+sudo systemctl stop mysqld.service
+sudo systemctl start mysqld.service
+
+or
+
+sudo systemctl restart mysqld.service
+
+Step - 4
+############################################
+
+-- Add below parameters in Server B my.cnf
+
+[mysqld]
+server-id=2
+log-bin=/logs/database/proddb/bin_logs/mysql-bin
+binlog-format=ROW
+gtid-mode=ON
+enforce-gtid-consistency=ON
+log-replica-updates=ON
+
+auto-increment-increment=2
+auto-increment-offset=2
+
+--Restart the database
+
+sudo systemctl stop mysqld.service
+sudo systemctl start mysqld.service
+
+or
+
+sudo systemctl restart mysqld.service
+
+
+Step - 5
+############################################
+Run on Server A and Server B
+
+RESET MASTER;
+RESET REPLICA ALL;
+
+Step - 6
+############################################
+Run on Server A
+
+Configure Server A to Replicate from Server B
+
+CHANGE REPLICATION SOURCE TO
+SOURCE_HOST='10.32.169.191',
+SOURCE_PORT = 3307,
+SOURCE_USER='ReplUser',
+SOURCE_PASSWORD='ReplUser@123',
+SOURCE_AUTO_POSITION=1;
+
+Step - 7
+############################################
+Run on Server B
+
+Configure Server B to Replicate from Server A
+
+CHANGE REPLICATION SOURCE TO
+SOURCE_HOST='10.32.169.190',
+SOURCE_PORT = 3307,
+SOURCE_USER='ReplUser',
+SOURCE_PASSWORD='ReplUser@123',
+SOURCE_AUTO_POSITION=1;
+
+Step - 8
+############################################
+Run on Server A and Server B
+
+START REPLICA;
+
+Step - 9
+############################################
+Verify Replication Server A and Server B
+
+SHOW REPLICA STATUS\G
+
+--output
+
+Replica_IO_Running: Yes
+Replica_SQL_Running: Yes
+Seconds_Behind_Source: 0
+
+
+Step - 10
+############################################
+
+Create Table on both Servers and verify the data
+
+use afiniti;
+
+CREATE TABLE students (roll_no INT, Name VARCHAR(50), Address VARCHAR(100), Admission_Date TIMESTAMP DEFAULT CURRENT_TIMESTAMP);
+insert into students (roll_no,Name,Address) values (1,'AbuBaker', 'Samundari');
+insert into students (roll_no,Name,Address) values (2,'Naveed', 'Faisalabad');
+insert into students (roll_no,Name,Address) values (3,'Usman', 'Faisalabad');
+
+select * from afiniti.students ;
+
+
+##################--Important--##########################
+
+--Manually read mysql-bin files
+
+mysqlbinlog mysql-bin.000001 | more
+
+--
+
+GTID → safer replication
+
+log-replica-updates → required for master–master
+
+auto-increment → avoids PK conflicts
+
+SOURCE_AUTO_POSITION=1 uses GTID, no binlog file/position needed.
+
+--Cons
+
+❌ No automatic conflict resolution
+❌ Do NOT update the same row from both servers
+❌ Avoid concurrent writes to same tables
+❌ Schema changes must be controlled
